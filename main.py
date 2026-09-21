@@ -130,7 +130,7 @@ def memory_guarded(limit_mb=380.0):
 # CONFIG
 # ============================================================
 
-APP_VERSION = "KOOORA_BROWSER_V3_23_CLEAN_TEAM_NAMES"
+APP_VERSION = "KOOORA_BROWSER_V3_25_5_NEW_GERMAN_BOOKMAKERS"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
@@ -290,20 +290,25 @@ BOOKMAKERS = [
     ("Tipwin", "https://www.tipwin.de/"),
     ("Merkur Bets", "https://www.merkurbets.de/"),
     ("sportwetten.de", "https://www.sportwetten.de/"),
-    ("NEO.bet", "https://neo.bet/de/"),
-    ("bet365", "https://www.bet365.com/"),
+    ("NEO.bet", "https://neobet.de/"),
+    ("bet365", "https://www.bet365.de/"),
     ("Winamax", "https://www.winamax.de/"),
     ("bwin", "https://sports.bwin.de/"),
     ("Betano", "https://www.betano.de/"),
-    ("Bet-at-home", "https://www.bet-at-home.com/"),
+    ("Bet-at-home", "https://www.bet-at-home.de/"),
     ("ODDSET", "https://www.oddset.de/"),
     ("Interwetten", "https://www.interwetten.de/"),
     ("DAZN Bet", "https://www.daznbet.de/"),
     ("AdmiralBet", "https://www.admiralbet.de/"),
     ("Betway", "https://betway.de/"),
-    ("LeoVegas", "https://www.leovegas.com/"),
+    ("LeoVegas", "https://www.leovegas.de/"),
     ("VBET", "https://www.vbet.de/"),
-    ("Bet3000", "https://www.bet3000.com/"),
+    ("Bet3000", "https://www.bet3000.de/"),
+    ("WettArena", "https://www.wettarena.de/"),
+    ("LetsBet", "https://www.letsbet.de/"),
+    ("TipTorro", "https://www.tiptorro.de/"),
+    ("Sportingbet", "https://www.sportingbet.de/"),
+    ("888sport", "https://www.888sport.de/"),
 ]
 
 
