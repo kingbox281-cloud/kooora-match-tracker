@@ -309,6 +309,10 @@ BOOKMAKERS = [
     ("TipTorro", "https://www.tiptorro.de/"),
     ("Sportingbet", "https://www.sportingbet.de/"),
     ("888sport", "https://www.888sport.de/"),
+    ("Merkur Sports", "https://www.merkur-sports.de/"),
+    ("B-Premium", "https://www.bpremium.de/"),
+    ("Betstar", "https://betstar.sportwetten.de/"),
+    ("Intertops", "https://www.intertops.de/"),
 ]
 
 
