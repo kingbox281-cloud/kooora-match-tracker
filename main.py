@@ -309,6 +309,10 @@ BOOKMAKERS = [
     ("TipTorro", "https://www.tiptorro.de/"),
     ("Sportingbet", "https://www.sportingbet.de/"),
     ("888sport", "https://www.888sport.de/"),
+    ("Merkur Sports", "https://www.merkur-sports.de/"),
+    ("B-Premium", "https://www.bpremium.de/"),
+    ("Betstar", "https://betstar.sportwetten.de/"),
+    ("Intertops", "https://www.intertops.de/"),
 ]
 
 
@@ -2852,7 +2856,13 @@ def scan_bookmakers(matches):
 
 def telegram_send_test_message():
     """Send one diagnostic Telegram message when the process starts."""
-    message = "V3.25.5 Telegram Test – Telegram is working"
+    message = (
+        "🧪 TEST MESSAGE\n\n"
+        "أهلاً بك يا ديلوفان.\n\n"
+        f"✅ {APP_VERSION}\n"
+        "✅ Telegram test message sent successfully.\n"
+        "🕒 " + datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    )
 
     log("[TEST] Sending Telegram test message...")
     ok = telegram_send(message)
@@ -3406,8 +3416,8 @@ if __name__ == "__main__":
         f"{APP_VERSION}"
     )
 
-    # V3.25.5: send exactly one Telegram startup test per Render process start.
-    # Monitoring logic and real-alert Telegram behavior remain unchanged.
+    # V3.25.5: send exactly one Telegram test message at process startup.
+    # This does not change the monitoring/alert logic.
     telegram_send_test_message()
 
     # One scanner thread only.
