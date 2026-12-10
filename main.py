@@ -34,10 +34,7 @@ except Exception:
 
 # ============================================================
 # KOOORA MATCH TRACKER
-# VERSION 3.26 (Render Edition)
-#
-# Main rule:
-#     DOUBT = REJECT
+# VERSION 3.27 (Render Edition - Wait Fix)
 # ============================================================
 
 
@@ -117,7 +114,7 @@ def memory_guarded(limit_mb=480.0):
 # CONFIG
 # ============================================================
 
-APP_VERSION = "KOOORA_BROWSER_V3_26_RENDER_EDITION"
+APP_VERSION = "KOOORA_BROWSER_V3_27_RENDER_EDITION"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
@@ -132,7 +129,7 @@ BROWSER_TIMEOUT_MS = int(
 )
 
 BROWSER_WAIT_MS = int(
-    os.getenv("BROWSER_WAIT_MS", "3000")
+    os.getenv("BROWSER_WAIT_MS", "8000")
 )
 
 MAX_BROWSER_WORKERS = int(
@@ -196,7 +193,6 @@ BOOKMAKER_PREFLIGHT_UA = (
     "Chrome/131.0.0.0 Safari/537.36"
 )
 
-# العلامات الحقيقية للحجب فقط
 REAL_BLOCK_MARKERS = [
     "verify you are human", "verify human", "are you a robot", 
     "security check", "bot detection", "unusual traffic", 
@@ -240,7 +236,6 @@ def bookmaker_preflight(bookmaker, url):
         blocked_status = status in {401, 403, 429, 451}
         blocked_url = any(marker in low_url for marker in FAST_BLOCK_URL_MARKERS)
         
-        # التعديل: لا نحظر إلا إذا وجدنا صفحة تحدي حقيقية وقصيرة
         captcha = any(marker in low_text for marker in REAL_BLOCK_MARKERS) or (len(low_text) < 1000 and "captcha" in low_text)
 
         if blocked_status or blocked_url or captcha:
@@ -817,4 +812,8 @@ def extract_pair_from_match_link(card):
 
 
 def extract_team_candidates(card):
-    home, away = extract_
+    home, away = extract_team_pair(card)
+    return [x for x in (home, away) if x]
+
+
+def parse_kooora
