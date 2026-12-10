@@ -500,4 +500,4 @@ def strict_event_window_candidates(match, event_blocks, page_text):
     for token in set(home_tokens + away_tokens):
         if not token: continue
         pattern = re.compile(rf"(?<![\w]){re.escape(token)}(?![\w])", flags=re.I)
-        for found in pattern.finditer(text_norm): positions.append((found.start(), token
+        for found in pattern.finditer(text_norm): positions.append((found.start(), token))
