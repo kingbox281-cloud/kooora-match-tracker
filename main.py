@@ -80,7 +80,7 @@ KOOORA_FALLBACK_URL = "https://www.kooora.com/default.aspx?g=matches"
 
 SCAN_SECONDS = int(os.getenv("SCAN_SECONDS", "120"))
 BROWSER_TIMEOUT_MS = int(os.getenv("BROWSER_TIMEOUT_MS", "40000"))
-BROWSER_WAIT_MS = int(os.getenv("BROWSER_WAIT_MS", "10000")) # تم التعديل إلى 10 ثواني
+BROWSER_WAIT_MS = int(os.getenv("BROWSER_WAIT_MS", "10000"))
 MAX_BROWSER_WORKERS = int(os.getenv("MAX_BROWSER_WORKERS", "1"))
 MIN_MATCH_CONFIDENCE = float(os.getenv("MIN_MATCH_CONFIDENCE", "0.92"))
 ONE_WORD_EXACT_CONFIDENCE = 0.93
@@ -89,7 +89,7 @@ EVENT_WINDOW_CHARS = int(os.getenv("EVENT_WINDOW_CHARS", "900"))
 FREE_MODE = os.getenv("FREE_MODE", "1").strip() == "1"
 FREE_MEMORY_GUARD_MB = float(os.getenv("FREE_MEMORY_GUARD_MB", "480"))
 FREE_BOOKMAKER_BATCH_SIZE = int(os.getenv("FREE_BOOKMAKER_BATCH_SIZE", "2"))
-FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS = int(os.getenv("FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS", "60")) # تم التعديل إلى 60
+FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS = int(os.getenv("FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS", "60"))
 KOOORA_HARD_TIMEOUT_SECONDS = int(os.getenv("KOOORA_HARD_TIMEOUT_SECONDS", "25"))
 
 MAX_DISCOVERY_LINKS = int(os.getenv("MAX_DISCOVERY_LINKS", "5" if FREE_MODE else "30"))
@@ -500,9 +500,4 @@ def strict_event_window_candidates(match, event_blocks, page_text):
     for token in set(home_tokens + away_tokens):
         if not token: continue
         pattern = re.compile(rf"(?<![\w]){re.escape(token)}(?![\w])", flags=re.I)
-        for found in pattern.finditer(text_norm): positions.append((found.start(), token))
-
-    if not positions: return []
-
-    home_positions = [pos for pos, token in positions if token in home_tokens]
-    away_positions = [pos for pos, token in
+        for found in pattern.finditer(text_norm): positions.append((found.start(), token
