@@ -1,6 +1,7 @@
 import os
 
 # Keep Playwright browsers inside the application environment on Render.
+# IMPORTANT: this must be set BEFORE importing Playwright.
 os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "0"
 
 import re
@@ -26,6 +27,11 @@ try:
 except Exception:
     PLAYWRIGHT_AVAILABLE = False
 
+# ============================================================
+# KOOORA MATCH TRACKER
+# VERSION 3.30 (Render Final Stable)
+# ============================================================
+
 def log(message):
     print(message, flush=True)
 
@@ -38,12 +44,10 @@ scanner_state = {
 }
 
 def update_scanner_state(**updates):
-    with scanner_state_lock:
-        scanner_state.update(updates)
+    with scanner_state_lock: scanner_state.update(updates)
 
 def get_scanner_state():
-    with scanner_state_lock:
-        return dict(scanner_state)
+    with scanner_state_lock: return dict(scanner_state)
 
 def memory_mb():
     try: return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0
@@ -68,7 +72,7 @@ def memory_guarded(limit_mb=480.0):
         return True
     return False
 
-APP_VERSION = "KOOORA_BROWSER_V3_29_STABLE"
+APP_VERSION = "KOOORA_BROWSER_V3_30_FINAL"
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 KOOORA_URL = "https://www.kooora.com/كرة القدم/مباريات-اليوم"
@@ -76,7 +80,7 @@ KOOORA_FALLBACK_URL = "https://www.kooora.com/default.aspx?g=matches"
 
 SCAN_SECONDS = int(os.getenv("SCAN_SECONDS", "120"))
 BROWSER_TIMEOUT_MS = int(os.getenv("BROWSER_TIMEOUT_MS", "40000"))
-BROWSER_WAIT_MS = int(os.getenv("BROWSER_WAIT_MS", "5000"))
+BROWSER_WAIT_MS = int(os.getenv("BROWSER_WAIT_MS", "10000")) # تم التعديل إلى 10 ثواني
 MAX_BROWSER_WORKERS = int(os.getenv("MAX_BROWSER_WORKERS", "1"))
 MIN_MATCH_CONFIDENCE = float(os.getenv("MIN_MATCH_CONFIDENCE", "0.92"))
 ONE_WORD_EXACT_CONFIDENCE = 0.93
@@ -85,7 +89,7 @@ EVENT_WINDOW_CHARS = int(os.getenv("EVENT_WINDOW_CHARS", "900"))
 FREE_MODE = os.getenv("FREE_MODE", "1").strip() == "1"
 FREE_MEMORY_GUARD_MB = float(os.getenv("FREE_MEMORY_GUARD_MB", "480"))
 FREE_BOOKMAKER_BATCH_SIZE = int(os.getenv("FREE_BOOKMAKER_BATCH_SIZE", "2"))
-FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS = int(os.getenv("FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS", "45"))
+FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS = int(os.getenv("FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS", "60")) # تم التعديل إلى 60
 KOOORA_HARD_TIMEOUT_SECONDS = int(os.getenv("KOOORA_HARD_TIMEOUT_SECONDS", "25"))
 
 MAX_DISCOVERY_LINKS = int(os.getenv("MAX_DISCOVERY_LINKS", "5" if FREE_MODE else "30"))
@@ -103,8 +107,7 @@ bookmaker_cooldowns = {}
 bookmaker_cooldown_lock = threading.Lock()
 
 def set_bookmaker_cooldown(bookmaker, seconds, reason):
-    with bookmaker_cooldown_lock:
-        bookmaker_cooldowns[bookmaker] = {"until": time.monotonic() + max(1, seconds), "reason": reason}
+    with bookmaker_cooldown_lock: bookmaker_cooldowns[bookmaker] = {"until": time.monotonic() + max(1, seconds), "reason": reason}
 
 def bookmaker_cooldown_remaining(bookmaker):
     with bookmaker_cooldown_lock:
@@ -248,11 +251,11 @@ def contains_marker(text, markers):
 
 def has_explicit_match_time(text):
     return bool(re.search(r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b", text)) if text else False
-    def fetch_kooora_html():
+
+def fetch_kooora_html():
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "ar,en;q=0.8", "Connection": "close"}
     urls = [KOOORA_URL, KOOORA_FALLBACK_URL]
     timeout = max(5, min(20, int(KOOORA_HARD_TIMEOUT_SECONDS)))
-
     for url in urls:
         started = time.monotonic()
         try:
@@ -443,6 +446,7 @@ def protection_detected(title, text, url):
 async def safe_body_text(page):
     try: return clean_text(await page.locator("body").inner_text(timeout=2000))
     except: return ""
+
 async def get_event_blocks(page):
     script = """
     () => {
@@ -501,4 +505,4 @@ def strict_event_window_candidates(match, event_blocks, page_text):
     if not positions: return []
 
     home_positions = [pos for pos, token in positions if token in home_tokens]
-    away_positions        
+    away_positions = [pos for pos, token in
