@@ -130,7 +130,7 @@ def memory_guarded(limit_mb=380.0):
 # CONFIG
 # ============================================================
 
-APP_VERSION = "KOOORA_BROWSER_V3_25_6_DATA_QUALITY"
+APP_VERSION = "KOOORA_BROWSER_V3_25_7_DIAGNOSTICS"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
@@ -2369,6 +2369,20 @@ async def browser_check_one_async(
             ),
         )
 
+        # Bounded diagnostics: do not log URLs, headers, tokens or page content.
+        diagnostic_counts = {"PAGE_ERROR": 0, "REQUEST_FAILED": 0, "HTTP_ERROR": 0}
+
+        def diagnostic_event(kind, detail):
+            diagnostic_counts[kind] += 1
+            if diagnostic_counts[kind] <= 5:
+                log(f"[{bookmaker}] {kind} | {detail}")
+
+        def attach_diagnostics(p):
+            p.on("pageerror", lambda error: diagnostic_event("PAGE_ERROR", "JavaScript exception"))
+            p.on("requestfailed", lambda req: diagnostic_event("REQUEST_FAILED", f"resource={req.resource_type}" ) if req.resource_type not in {"image", "media", "font"} else None)
+            p.on("response", lambda res: diagnostic_event("HTTP_ERROR", f"status={res.status} resource={res.request.resource_type}") if res.status >= 400 else None)
+
+        context.on("page", attach_diagnostics)
         page = await context.new_page()
 
         # Memory-safe browsing: keep scripts/styles/HTML, but avoid large
@@ -2471,10 +2485,10 @@ async def browser_check_one_async(
         # HTTP 200 with no rendered text is not confirmation. Never continue
         # into searches for an empty document.
         if not body_text:
-            log(f"[{bookmaker}] FAST-FAIL empty body -> NOT_CONFIRMED")
+            log(f"[{bookmaker}] FAST-FAIL empty body -> EMPTY_BODY")
             return {
                 "bookmaker": bookmaker,
-                "status": "NOT_CONFIRMED",
+                "status": "EMPTY_BODY",
                 "final_url": final_url,
                 "matches": [],
             }
@@ -2837,6 +2851,8 @@ def scan_bookmakers(matches):
     for item in results:
         status = item.get("status", "UNKNOWN")
         counts[status] = counts.get(status, 0) + 1
+    for item in results:
+        log(f"[SCAN_REPORT] source={item.get('bookmaker', 'UNKNOWN')} status={item.get('status', 'UNKNOWN')}")
     log(f"[COVERAGE] selected={len(selected_bookmakers)} reported={len(results)} unprocessed={len(selected_bookmakers)-len(results)} statuses={counts}")
     return results
 
