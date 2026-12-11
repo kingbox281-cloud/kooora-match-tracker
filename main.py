@@ -130,7 +130,7 @@ def memory_guarded(limit_mb=380.0):
 # CONFIG
 # ============================================================
 
-APP_VERSION = "KOOORA_BROWSER_V3_25_5_NEW_GERMAN_BOOKMAKERS"
+APP_VERSION = "KOOORA_BROWSER_V3_25_6_DATA_QUALITY"
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
@@ -166,7 +166,7 @@ EVENT_WINDOW_CHARS = int(
 # Free Render is only 512 MB, so the free profile deliberately trades
 # breadth/depth for stability and accepts more false-negative skips.
 FREE_MODE = os.getenv("FREE_MODE", "1").strip() == "1"
-FREE_MEMORY_GUARD_MB = float(os.getenv("FREE_MEMORY_GUARD_MB", "380"))
+FREE_MEMORY_GUARD_MB = float(os.getenv("FREE_MEMORY_GUARD_MB", "400"))
 FREE_BOOKMAKER_BATCH_SIZE = int(os.getenv("FREE_BOOKMAKER_BATCH_SIZE", "2"))
 FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS = int(
     os.getenv("FREE_BOOKMAKER_HARD_TIMEOUT_SECONDS", "9")
@@ -252,7 +252,7 @@ def bookmaker_preflight(bookmaker, url):
         captcha = any(marker.lower() in low_text for marker in CAPTCHA_MARKERS)
 
         if blocked_status or blocked_url or captcha:
-            reason = "CAPTCHA" if captcha else (f"HTTP_{status}" if blocked_status else "PREFLIGHT_BLOCKED")
+            reason = f"HTTP_{status}" if blocked_status else ("CAPTCHA" if captcha else "PREFLIGHT_BLOCKED")
             log(
                 f"[PREFLIGHT] {bookmaker} | HTTP={status} | final={final_url} | "
                 f"reason={reason} | elapsed={time.monotonic()-started:.2f}s"
@@ -506,7 +506,7 @@ def version():
 # GENERAL TEXT HELPERS
 # ============================================================
 
-def clean_text(value):
+def clean_text(value, keep_newlines=False):
     if value is None:
         return ""
 
@@ -521,11 +521,9 @@ def clean_text(value):
     value = value.replace("\u200e", " ")
     value = value.replace("\xa0", " ")
 
-    value = re.sub(
-        r"\s+",
-        " ",
-        value,
-    )
+    if keep_newlines:
+        return "\n".join(" ".join(line.split()) for line in value.splitlines() if line.strip())
+    value = re.sub(r"\s+", " ", value)
 
     return value.strip()
 
@@ -568,7 +566,7 @@ def normalize_team(value):
     value = normalize_for_search(value)
 
     tokens = re.findall(
-        r"[a-z0-9\u0600-\u06ff]+",
+        r"[^\W_]+",
         value,
         flags=re.I,
     )
@@ -1004,7 +1002,7 @@ def detect_kooora_phase(card, status, text):
 
     ht_markers = [
         "ht", "half time", "halftime", "half-time", "halbzeit", "pause",
-        "الشوط الأول", "الشوط الاول", "بين الشوطين", "استراحة",
+        "بين الشوطين", "استراحة",
         "نهاية الشوط الأول", "نهاية الشوط الاول", "نصف الوقت",
     ]
     ft_markers = [
@@ -1032,33 +1030,19 @@ def detect_kooora_phase(card, status, text):
 
 
 def extract_kooora_score(card, text):
-    """Try visible text first, then score-like DOM attributes/elements."""
-    score = extract_score(text)
-    if score != (None, None):
-        return score
-
-    try:
-        for child in card.find_all(True):
-            attrs = " ".join(
-                str(child.get(k, ""))
-                for k in ("class", "id", "data-score", "data-home-score", "data-away-score")
-            ).lower()
-            if not any(x in attrs for x in ("score", "result", "goals")):
-                continue
-
-            values = []
-            for k in ("data-score", "data-home-score", "data-away-score"):
-                v = child.get(k, "")
-                if v != "":
-                    values.append(str(v))
-            values.append(child.get_text(" ", strip=True))
-            sc = extract_score(clean_text(" ".join(values)))
-            if sc != (None, None):
-                return sc
-    except Exception:
-        pass
-
-    return None, None
+    """Accept only explicit score attributes or a unique score element."""
+    found = set()
+    for node in [card, *card.find_all(True)]:
+        h, a = node.get("data-home-score"), node.get("data-away-score")
+        if h is not None and a is not None and str(h).isdigit() and str(a).isdigit():
+            found.add((int(h), int(a)))
+        attrs = " ".join(str(node.get(k, "")) for k in ("class", "id")).lower()
+        if node.has_attr("data-score") or "score" in attrs:
+            value = clean_text(node.get("data-score") or node.get_text(" ", strip=True))
+            m = re.fullmatch(r"(\d{1,2})\s*[-:]\s*(\d{1,2})", value)
+            if m:
+                found.add(tuple(map(int, m.groups())))
+    return next(iter(found)) if len(found) == 1 else (None, None)
 
 
 def extract_team_pair(card):
@@ -1211,22 +1195,24 @@ def extract_match_link_details(card):
         if not any(marker in low for marker in ("استراحة", "انتهت", "full time", "finished", "'", "’")):
             continue
 
-        m = re.match(
-            r"^(?P<home>.+?)\s+(?P<hscore>\d{1,2})\s+"
-            r"(?P<away>.+?)\s+(?P<ascore>\d{1,2})\s*(?P<tail>.*)$",
-            text,
-            flags=re.S,
-        )
-        if not m:
+        # Enumerate possible score boundaries; never guess between numeric team names.
+        candidates = []
+        numbers = list(re.finditer(r"(?<!\S)\d{1,2}(?!\S)", text))
+        for last in numbers:
+            tail = text[last.end():].strip().lower()
+            if not re.match(r"^(?:استراحة|انتهت|full time|finished|\d{1,3}\s*['’])", tail):
+                continue
+            for first in numbers:
+                if first.end() >= last.start():
+                    continue
+                home = _remove_repeated_team_name(_strip_team_code(text[:first.start()]))
+                away = _remove_repeated_team_name(_strip_team_code(text[first.end():last.start()]))
+                if not any(c.isalpha() for c in home) or not any(c.isalpha() for c in away):
+                    continue
+                candidates.append((home, away, int(first.group()), int(last.group())))
+        if len(set(candidates)) != 1:
             continue
-
-        home = _remove_repeated_team_name(_strip_team_code(m.group("home")))
-        away = _remove_repeated_team_name(_strip_team_code(m.group("away")))
-        try:
-            home_score = int(m.group("hscore"))
-            away_score = int(m.group("ascore"))
-        except (TypeError, ValueError):
-            continue
+        home, away, home_score, away_score = candidates[0]
 
         home_norm = normalize_team(home)
         away_norm = normalize_team(away)
@@ -1331,7 +1317,7 @@ def parse_kooora(html):
 
             # FT must have a confirmed score. HT may legitimately lack a
             # parsed score when the live score is rendered separately.
-            if phase == "FT" and (home_score is None or away_score is None):
+            if phase in {"FT", "HT"} and (home_score is None or away_score is None):
                 skip_counts["NO_SCORE"] += 1
                 continue
 
