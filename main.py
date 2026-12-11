@@ -252,12 +252,12 @@ def bookmaker_preflight(bookmaker, url):
         captcha = any(marker.lower() in low_text for marker in CAPTCHA_MARKERS)
 
         if blocked_status or blocked_url or captcha:
-            reason = "CAPTCHA" if (captcha or blocked_url) else f"HTTP_{status}"
+            reason = "CAPTCHA" if captcha else (f"HTTP_{status}" if blocked_status else "PREFLIGHT_BLOCKED")
             log(
                 f"[PREFLIGHT] {bookmaker} | HTTP={status} | final={final_url} | "
                 f"reason={reason} | elapsed={time.monotonic()-started:.2f}s"
             )
-            return {"skip": True, "status": "CAPTCHA", "final_url": final_url, "reason": reason}
+            return {"skip": True, "status": reason, "final_url": final_url, "reason": reason}
 
         log(
             f"[PREFLIGHT] {bookmaker} | HTTP={status} | final={final_url} | "
@@ -2450,7 +2450,7 @@ async def browser_check_one_async(
         # conservative: anything not explicitly rejected continues to the
         # strict event-window verifier.
         if fast_http_rejection_status(http_status):
-            status = "CAPTCHA" if http_status in {403, 429, 451} else "HTTP_ERROR"
+            status = f"HTTP_{http_status}"
             log(
                 f"[{bookmaker}] FAST-FAIL HTTP={http_status} "
                 f"final={final_url} -> {status}"
@@ -2818,7 +2818,7 @@ def scan_bookmakers(matches):
         pre = bookmaker_preflight(bookmaker, url)
         if pre.get("skip"):
             set_bookmaker_cooldown(bookmaker, BOOKMAKER_CAPTCHA_COOLDOWN_SECONDS, pre.get("reason", "blocked"))
-            results.append({"bookmaker": bookmaker, "status": "CAPTCHA", "final_url": pre.get("final_url", url), "matches": []})
+            results.append({"bookmaker": bookmaker, "status": pre.get("status", "PREFLIGHT_BLOCKED"), "final_url": pre.get("final_url", url), "matches": []})
             continue
 
         try:
@@ -2826,7 +2826,7 @@ def scan_bookmakers(matches):
             results.append(result)
             status = result.get("status", "UNKNOWN")
             log(f"[BOOKMAKERS] DONE | {bookmaker} | status={status} | confirmed={len(result.get('matches', []))}")
-            if status in {"CAPTCHA", "PREFLIGHT_BLOCKED"}:
+            if status in {"CAPTCHA", "PREFLIGHT_BLOCKED", "HTTP_401", "HTTP_403", "HTTP_429", "HTTP_451"}:
                 set_bookmaker_cooldown(bookmaker, BOOKMAKER_CAPTCHA_COOLDOWN_SECONDS, status)
             elif status in {"TIMEOUT", "HARD_TIMEOUT"}:
                 set_bookmaker_cooldown(bookmaker, BOOKMAKER_TIMEOUT_COOLDOWN_SECONDS, status)
@@ -2847,6 +2847,11 @@ def scan_bookmakers(matches):
     gc.collect()
     log_memory("after bookmaker scan")
     log(f"[BOOKMAKERS] ALL DONE | elapsed={time.monotonic()-bookmakers_started:.1f}s | results={len(results)}")
+    counts = {}
+    for item in results:
+        status = item.get("status", "UNKNOWN")
+        counts[status] = counts.get(status, 0) + 1
+    log(f"[COVERAGE] selected={len(selected_bookmakers)} reported={len(results)} unprocessed={len(selected_bookmakers)-len(results)} statuses={counts}")
     return results
 
 
