@@ -1,1 +1,6 @@
-# Removed for stability
+services:
+  - type: web
+    name: kooora-tipico-tracker
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn main:app
